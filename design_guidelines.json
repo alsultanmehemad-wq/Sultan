@@ -1,0 +1,217 @@
+{
+  "project_context": {
+    "domain": "Transportation & Drivers Community",
+    "theme": "DARK",
+    "archetype": "2 (Performance Pro)",
+    "description": "A high-visibility, tactical dark-themed mobile app tailored for Arabic-speaking drivers. It prioritizes night-driving accessibility, pure contrast, and an intuitive Right-to-Left (RTL) reading flow."
+  },
+  "typography": {
+    "primary_font": "Cairo",
+    "fallback_font": "System",
+    "heading_sizes": {
+      "h1": "text-4xl",
+      "h2": "text-3xl",
+      "h3": "text-2xl"
+    },
+    "body_sizes": {
+      "large": "text-lg",
+      "base": "text-base",
+      "small": "text-sm"
+    },
+    "rules": [
+      "Use '@expo-google-fonts/cairo' for strong Arabic typography.",
+      "Headings must use tight letter spacing (tracking-tight) where applicable.",
+      "Arabic typography requires 20% more line-height (leading-relaxed) than Latin for readability.",
+      "Text alignment MUST always be explicitly set to right (text-right) globally."
+    ]
+  },
+  "colors": {
+    "background": {
+      "base": "#0A0A0A",
+      "surface": "#1A1A1A",
+      "overlay": "rgba(0,0,0,0.6)"
+    },
+    "text": {
+      "primary": "#FFFFFF",
+      "secondary": "#A3A3A3",
+      "disabled": "#525252",
+      "inverse": "#0A0A0A"
+    },
+    "brand": {
+      "primary": "#E1FF00",
+      "primary_hover": "#CBE600"
+    },
+    "status": {
+      "success": "#34C759",
+      "danger": "#FF3B30",
+      "warning": "#FF9500"
+    }
+  },
+  "layout_and_spacing": {
+    "spacing_scale": {
+      "xs": "4px",
+      "sm": "8px",
+      "md": "16px",
+      "lg": "24px",
+      "xl": "32px",
+      "2xl": "48px"
+    },
+    "border_radius": {
+      "sm": "8px",
+      "md": "12px",
+      "lg": "16px",
+      "full": "9999px"
+    },
+    "rtl_rules": [
+      "Force RTL layout via 'I18nManager.forceRTL(true)' in React Native.",
+      "Ensure navigation header back buttons are on the RIGHT side.",
+      "Forms, text inputs, and labels must align content to the right.",
+      "Directional icons (e.g., arrows) MUST be mirrored/flipped for RTL.",
+      "Numeric inputs (like OTP or Phone Number) should remain LTR visually but the overall component should align right."
+    ]
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#E1FF00] rounded-xl py-4 px-6 flex flex-row items-center justify-center",
+      "primary_text": "text-[#0A0A0A] font-bold text-lg",
+      "secondary": "bg-[#1A1A1A] border border-[#333333] rounded-xl py-4 px-6 flex flex-row items-center justify-center",
+      "secondary_text": "text-[#FFFFFF] font-semibold text-lg"
+    },
+    "inputs": {
+      "container": "mb-4",
+      "label": "text-[#A3A3A3] text-sm mb-2 text-right",
+      "text_field": "bg-[#1A1A1A] border border-[#333333] rounded-xl text-[#FFFFFF] px-4 py-4 text-right flex-row",
+      "focused": "border-[#E1FF00]"
+    },
+    "cards": {
+      "ride_card": "bg-[#1A1A1A] border border-[#333333] rounded-2xl p-4 mb-4",
+      "message_bubble_self": "bg-[#E1FF00] p-3 rounded-2xl rounded-tl-sm max-w-[80%] self-start",
+      "message_bubble_other": "bg-[#1A1A1A] border border-[#333333] p-3 rounded-2xl rounded-tr-sm max-w-[80%] self-end"
+    },
+    "tabs": {
+      "container": "bg-[#0A0A0A] border-t border-[#333333] pb-6 pt-2",
+      "active_color": "#E1FF00",
+      "inactive_color": "#A3A3A3"
+    }
+  },
+  "media": {
+    "splash_screen": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/f14c81d0-3b44-417c-a8c7-abcd561ff269/images/8741ac92a8bf41f0c8c818d252b12569872908555eedf86200d08dce2f25642b.png",
+      "description": "Cinematic dark night driving dashboard view with volt yellow accents. Use as Splash Screen or Auth Background."
+    },
+    "empty_state_road": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/f14c81d0-3b44-417c-a8c7-abcd561ff269/images/94554dd8302b50db8bc5d6c0ee37d5332d2d1c6abfa2d0fa72e5ba629636f2fe.png",
+      "description": "Minimalist abstract empty road. Use for 'No Rides Found' empty states."
+    },
+    "driver_profile_bg": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/f14c81d0-3b44-417c-a8c7-abcd561ff269/images/91c130acc614ec5ffca963305bb9be1b8fe7ff4100c76cece40f38d9cc38e059.png",
+      "description": "Sleek metallic steering wheel in darkness. Use as a header background for the Profile tab."
+    },
+    "avatars": [
+      {
+        "url": "https://images.pexels.com/photos/5416746/pexels-photo-5416746.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Driver Avatar 1"
+      },
+      {
+        "url": "https://images.pexels.com/photos/5416860/pexels-photo-5416860.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Driver Avatar 2"
+      }
+    ],
+    "city_backgrounds": [
+      {
+        "url": "https://images.pexels.com/photos/16136381/pexels-photo-16136381.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Saudi City Night Skyline"
+      }
+    ]
+  },
+  "screens": {
+    "auth_phone": {
+      "layout": "Vertical stack centered",
+      "elements": [
+        "Full-screen background image (splash_screen) with dark gradient overlay",
+        "App Logo/Title in Volt Yellow",
+        "Phone Input Field (Left aligned text inside, but right aligned visually)",
+        "Primary Submit Button"
+      ]
+    },
+    "auth_otp": {
+      "layout": "Vertical stack",
+      "elements": [
+        "Back Button (Top Right)",
+        "Heading text-right",
+        "6-Digit OTP Input (LTR boxes for numbers)",
+        "Resend Timer text-[#A3A3A3]",
+        "Verify Button"
+      ]
+    },
+    "profile_setup": {
+      "layout": "Scrollable vertical list",
+      "elements": [
+        "Avatar Picker (Center top)",
+        "Name Input (text-right)",
+        "Car Model Input (text-right)",
+        "Car Plate Input (text-right)",
+        "Save Profile Button (Primary)"
+      ]
+    },
+    "home_tab": {
+      "title": "المشاوير",
+      "layout": "FlatList",
+      "elements": [
+        "Header with 'Available Rides' Title",
+        "Ride Cards (From, To, Time, Seats, Price)",
+        "Floating Action Button (+) to Create Ride"
+      ]
+    },
+    "create_ride": {
+      "layout": "Scrollable form",
+      "elements": [
+        "From Address (Input)",
+        "To Address (Input)",
+        "Date/Time Picker",
+        "Seats Selector (Counter)",
+        "Price Input",
+        "Notes (Textarea)",
+        "Submit Button"
+      ]
+    },
+    "my_rides_tab": {
+      "title": "مشاويري",
+      "layout": "Segmented Control + FlatList",
+      "elements": [
+        "Top Tabs (Created vs Booked)",
+        "List of Rides",
+        "Empty State (using empty_state_road image)"
+      ]
+    },
+    "chat_tab": {
+      "title": "المحادثة",
+      "layout": "Chat Interface",
+      "elements": [
+        "Global Chat Header",
+        "Message List (Self messages on Left, Others on Right due to RTL inversion)",
+        "Input Bar (Send button on Left, Input on Right)"
+      ]
+    },
+    "profile_tab": {
+      "title": "حسابي",
+      "layout": "Vertical Settings List",
+      "elements": [
+        "Header Image (driver_profile_bg)",
+        "User Avatar + Name (Overlapping header)",
+        "Car Information Section",
+        "Edit Profile Item",
+        "Logout Button (text-[#FF3B30])"
+      ]
+    }
+  },
+  "instructions_to_main_agent": [
+    "Use NativeWind for styling the React Native Expo app utilizing the provided Tailwind classes.",
+    "MUST load '@expo-google-fonts/cairo' and apply it universally to 'Text' components.",
+    "Enforce RTL layout using 'I18nManager.forceRTL(true)' and 'I18nManager.allowRTL(true)' early in the app lifecycle.",
+    "Use 'lucide-react-native' for icons. Explicitly set color string (e.g., color=\"#FFFFFF\") and ensure directional icons (ChevronRight, ArrowRight) are flipped or appropriately mapped for RTL.",
+    "Build the UI in Dark Mode (Archetype 2) using Deep Obsidian (#0A0A0A) as the main background to reduce eye strain for night-driving and maximize contrast with Volt Yellow (#E1FF00) CTAs.",
+    "All interactive elements MUST include a 'testID' attribute formatted in kebab-case for robust automated testing (e.g., testID=\"submit-phone-button\").",
+    "DO NOT USE HTML components. Use native React Native components (View, Text, TouchableOpacity, TextInput, FlatList) combined with NativeWind."
+  ]
+}
