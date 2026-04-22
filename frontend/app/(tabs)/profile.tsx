@@ -7,7 +7,7 @@ import { COLORS, FONT, SPACING, RADIUS } from '../../src/theme';
 import { useAuth } from '../../src/AuthContext';
 import { confirmAction } from '../../src/dialog';
 
-const BG = 'https://static.prod-images.emergentagent.com/jobs/f14c81d0-3b44-417c-a8c7-abcd561ff269/images/91c130acc614ec5ffca963305bb9be1b8fe7ff4100c76cece40f38d9cc38e059.png';
+const BG = process.env.EXPO_PUBLIC_PROFILE_BG_URL as string;
 
 export default function Profile() {
   const router = useRouter();

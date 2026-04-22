@@ -8,7 +8,7 @@ import { useRouter } from 'expo-router';
 import { COLORS, FONT, SPACING, RADIUS } from '../../src/theme';
 import { api } from '../../src/api';
 
-const BG = 'https://static.prod-images.emergentagent.com/jobs/f14c81d0-3b44-417c-a8c7-abcd561ff269/images/8741ac92a8bf41f0c8c818d252b12569872908555eedf86200d08dce2f25642b.png';
+const BG = process.env.EXPO_PUBLIC_BG_IMAGE_URL as string;
 
 export default function PhoneScreen() {
   const router = useRouter();

@@ -10,7 +10,7 @@ import { COLORS, FONT, SPACING, RADIUS } from '../../src/theme';
 import { api } from '../../src/api';
 import { useAuth } from '../../src/AuthContext';
 
-const EMPTY_IMG = 'https://static.prod-images.emergentagent.com/jobs/f14c81d0-3b44-417c-a8c7-abcd561ff269/images/94554dd8302b50db8bc5d6c0ee37d5332d2d1c6abfa2d0fa72e5ba629636f2fe.png';
+const EMPTY_IMG = process.env.EXPO_PUBLIC_EMPTY_IMAGE_URL as string;
 
 export default function RidesHome() {
   const router = useRouter();

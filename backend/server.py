@@ -294,7 +294,7 @@ async def register_push_token(req: PushRegisterReq, current=Depends(get_current_
 # ---------- Rides ----------
 @api_router.get("/rides")
 async def list_rides(current=Depends(get_current_user)):
-    rides = await db.rides.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    rides = await db.rides.find({}, {"_id": 0}).sort("created_at", -1).limit(100).to_list(100)
     return [clean_ride(dict(r)) for r in rides]
 
 
@@ -322,7 +322,7 @@ async def create_ride(req: RideCreateReq, current=Depends(get_current_user)):
 async def my_rides(current=Depends(get_current_user)):
     rides = await db.rides.find(
         {"driver_id": current["id"]}, {"_id": 0}
-    ).sort("created_at", -1).to_list(500)
+    ).sort("created_at", -1).limit(100).to_list(100)
     return [clean_ride(dict(r)) for r in rides]
 
 
@@ -330,7 +330,7 @@ async def my_rides(current=Depends(get_current_user)):
 async def booked_rides(current=Depends(get_current_user)):
     rides = await db.rides.find(
         {"bookings": current["id"]}, {"_id": 0}
-    ).sort("created_at", -1).to_list(500)
+    ).sort("created_at", -1).limit(100).to_list(100)
     return [clean_ride(dict(r)) for r in rides]
 
 
@@ -432,7 +432,7 @@ async def list_drivers(current=Depends(get_current_user)):
     users = await db.users.find(
         {"id": {"$ne": current["id"]}, "profile_completed": True},
         {"_id": 0, "id": 1, "name": 1, "phone": 1, "car_model": 1},
-    ).to_list(500)
+    ).limit(100).to_list(100)
     return users
 
 
@@ -440,7 +440,7 @@ async def list_drivers(current=Depends(get_current_user)):
 async def list_conversations(current=Depends(get_current_user)):
     convs = await db.conversations.find(
         {"participants": current["id"]}, {"_id": 0}
-    ).sort("last_message_at", -1).to_list(200)
+    ).sort("last_message_at", -1).limit(100).to_list(100)
     result = []
     for c in convs:
         other_id = next((p for p in c.get("participants", []) if p != current["id"]), None)
