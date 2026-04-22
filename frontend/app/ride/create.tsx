@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronRight, MapPin, Calendar, Users, Banknote, FileText, Minus, Plus, Car } from 'lucide-react-native';
+import { ChevronRight, MapPin, Calendar, Banknote, FileText, Car } from 'lucide-react-native';
 import { COLORS, FONT, SPACING, RADIUS } from '../../src/theme';
 import { api } from '../../src/api';
 import { notify } from '../../src/dialog';
@@ -18,7 +18,6 @@ export default function CreateRide() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [when, setWhen] = useState('');
-  const [seats, setSeats] = useState(4);
   const [price, setPrice] = useState('');
   const [netPrice, setNetPrice] = useState('');
   const [notes, setNotes] = useState('');
@@ -50,7 +49,7 @@ export default function CreateRide() {
         from_address: from.trim(),
         to_address: to.trim(),
         depart_at: when.trim(),
-        seats,
+        seats: 1,
         price: p,
         net_price: np,
         notes: notes.trim(),
@@ -77,26 +76,6 @@ export default function CreateRide() {
           <Field icon={<MapPin color={COLORS.brand} size={20} />} label="نقطة الانطلاق" testID="from-input" value={from} onChangeText={setFrom} placeholder="مثال: المطار" />
           <Field icon={<MapPin color={COLORS.danger} size={20} />} label="نقطة الوصول" testID="to-input" value={to} onChangeText={setTo} placeholder="مثال: مكة" />
           <Field icon={<Calendar color={COLORS.brand} size={20} />} label="تاريخ ووقت الانطلاق" testID="when-input" value={when} onChangeText={setWhen} placeholder="مثال: غداً 5 عصراً" />
-
-          <Text style={s.label}>عدد المقاعد المتاحة</Text>
-          <View style={styles.seatRow}>
-            <TouchableOpacity
-              testID="seats-plus"
-              style={styles.seatBtn}
-              onPress={() => setSeats(Math.min(14, seats + 1))}
-            >
-              <Plus color={COLORS.text} size={18} />
-            </TouchableOpacity>
-            <Text style={styles.seatsText}>{seats}</Text>
-            <TouchableOpacity
-              testID="seats-minus"
-              style={styles.seatBtn}
-              onPress={() => setSeats(Math.max(1, seats - 1))}
-            >
-              <Minus color={COLORS.text} size={18} />
-            </TouchableOpacity>
-            <Users color={COLORS.textSecondary} size={20} style={{ marginHorizontal: SPACING.sm }} />
-          </View>
 
           <Field icon={<Banknote color={COLORS.brand} size={20} />} label="السعر الكلي (ر.س)" testID="price-input" value={price} onChangeText={setPrice} placeholder="مثال: 400" keyboardType="numeric" />
           <Field icon={<Banknote color={COLORS.success} size={20} />} label="الصافي للسائق (ر.س)" testID="netprice-input" value={netPrice} onChangeText={setNetPrice} placeholder="مثال: 300" keyboardType="numeric" />

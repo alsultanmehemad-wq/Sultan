@@ -70,11 +70,15 @@ class Ride(BaseModel):
     from_address: str
     to_address: str
     depart_at: str  # free text date/time
-    seats: int = 4
+    seats: int = 1
     price: float
     net_price: float = 0.0
     notes: Optional[str] = ""
     bookings: List[str] = Field(default_factory=list)  # user ids
+    taken_by_id: Optional[str] = None
+    taken_by_name: Optional[str] = None
+    taken_by_phone: Optional[str] = None
+    taken_at: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -83,7 +87,7 @@ class RideCreateReq(BaseModel):
     from_address: str
     to_address: str
     depart_at: str
-    seats: int = 4
+    seats: int = 1
     price: float
     net_price: float = 0.0
     notes: Optional[str] = ""
@@ -346,22 +350,29 @@ async def book_ride(ride_id: str, current=Depends(get_current_user)):
     if not ride:
         raise HTTPException(status_code=404, detail="المشوار غير موجود")
     if ride["driver_id"] == current["id"]:
-        raise HTTPException(status_code=400, detail="لا يمكنك حجز مشوارك الخاص")
-    if current["id"] in ride.get("bookings", []):
-        raise HTTPException(status_code=400, detail="لقد حجزت هذا المشوار مسبقاً")
-    if len(ride.get("bookings", [])) >= ride["seats"]:
-        raise HTTPException(status_code=400, detail="لا توجد مقاعد متاحة")
-    await db.rides.update_one(
-        {"id": ride_id}, {"$push": {"bookings": current["id"]}}
+        raise HTTPException(status_code=400, detail="لا يمكنك أخذ مشوارك الخاص")
+    if ride.get("taken_by_id"):
+        raise HTTPException(status_code=400, detail="المشوار تم أخذه")
+    # Atomic claim: only assign taken_by_id if still null
+    now_iso = datetime.now(timezone.utc).isoformat()
+    claim = await db.rides.update_one(
+        {"id": ride_id, "taken_by_id": None},
+        {"$set": {
+            "taken_by_id": current["id"],
+            "taken_by_name": current.get("name") or "سائق",
+            "taken_by_phone": current["phone"],
+            "taken_at": now_iso,
+        }, "$addToSet": {"bookings": current["id"]}},
     )
+    if claim.modified_count == 0:
+        raise HTTPException(status_code=400, detail="المشوار تم أخذه للتو")
     updated = await db.rides.find_one({"id": ride_id}, {"_id": 0})
-    # Notify the driver
-    rider_name = current.get("name") or "سائق"
+    # Notify the poster
     await push_to_user(
         ride["driver_id"],
-        "حجز جديد لمشوارك",
-        f"{rider_name} حجز مقعداً في مشوارك من {ride['from_address']} إلى {ride['to_address']}",
-        {"type": "ride_booked", "ride_id": ride_id},
+        "أحدهم أخذ مشوارك!",
+        f"{current.get('name') or 'سائق'} أخذ المشوار من {ride['from_address']} إلى {ride['to_address']}",
+        {"type": "ride_taken", "ride_id": ride_id},
     )
     return clean_ride(dict(updated))
 

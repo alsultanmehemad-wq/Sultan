@@ -48,8 +48,8 @@ export default function MyRides() {
         <Text style={styles.title}>مشاويري</Text>
       </View>
       <View style={styles.segRow}>
-        <Segment label={`أنشأتها (${created.length})`} active={tab === 'created'} onPress={() => setTab('created')} testID="seg-created" />
-        <Segment label={`حجزتها (${booked.length})`} active={tab === 'booked'} onPress={() => setTab('booked')} testID="seg-booked" />
+        <Segment label={`نشرتها (${created.length})`} active={tab === 'created'} onPress={() => setTab('created')} testID="seg-created" />
+        <Segment label={`أخذتها (${booked.length})`} active={tab === 'booked'} onPress={() => setTab('booked')} testID="seg-booked" />
       </View>
 
       {loading ? (
@@ -63,7 +63,7 @@ export default function MyRides() {
           ListEmptyComponent={
             <View style={styles.empty}>
               <Image source={{ uri: EMPTY_IMG }} style={styles.emptyImg} />
-              <Text style={styles.emptyTitle}>{tab === 'created' ? 'لم تنشئ مشاوير بعد' : 'لم تحجز مشاوير بعد'}</Text>
+              <Text style={styles.emptyTitle}>{tab === 'created' ? 'لم تنشر مشاوير بعد' : 'لم تأخذ مشاوير بعد'}</Text>
             </View>
           }
           renderItem={({ item }) => (
@@ -82,10 +82,13 @@ export default function MyRides() {
               </View>
               <View style={styles.metaRow}>
                 <Text style={styles.meta}>{item.depart_at}</Text>
-                <View style={styles.seatRow}>
-                  <Users color={COLORS.textSecondary} size={13} />
-                  <Text style={styles.meta}> {item.bookings?.length || 0}/{item.seats}</Text>
-                </View>
+                {item.taken_by_name ? (
+                  <Text style={[styles.meta, { color: COLORS.success }]}>
+                    {tab === 'created' ? `أخذه: ${item.taken_by_name}` : 'أخذته ✓'}
+                  </Text>
+                ) : (
+                  <Text style={[styles.meta, { color: COLORS.warning }]}>متاح</Text>
+                )}
               </View>
               {tab === 'created' && (
                 <TouchableOpacity

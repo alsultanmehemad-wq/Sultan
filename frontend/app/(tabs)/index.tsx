@@ -9,6 +9,7 @@ import { Plus, MapPin, ArrowLeft, Users, Banknote, Clock, Car } from 'lucide-rea
 import { COLORS, FONT, SPACING, RADIUS } from '../../src/theme';
 import { api } from '../../src/api';
 import { useAuth } from '../../src/AuthContext';
+import { notify } from '../../src/dialog';
 
 const EMPTY_IMG = process.env.EXPO_PUBLIC_EMPTY_IMAGE_URL as string;
 
@@ -39,7 +40,7 @@ export default function RidesHome() {
   const book = async (id: string) => {
     try {
       await api.bookRide(id);
-      Alert.alert('تم', 'تم حجز المشوار بنجاح');
+      notify('✓', 'أخذت المشوار!');
       await load();
     } catch (e: any) {
       Alert.alert('تنبيه', e.message);
@@ -70,8 +71,8 @@ export default function RidesHome() {
           }
           renderItem={({ item }) => {
             const isMine = item.driver_id === user?.id;
-            const isBooked = (item.bookings || []).includes(user?.id);
-            const full = (item.bookings?.length || 0) >= item.seats;
+            const isTaken = !!item.taken_by_id;
+            const tookIt = item.taken_by_id === user?.id;
             return (
               <View style={styles.card} testID={`ride-card-${item.id}`}>
                 <View style={styles.driverRow}>
@@ -122,31 +123,28 @@ export default function RidesHome() {
                 {item.notes ? <Text style={styles.notes}>{item.notes}</Text> : null}
 
                 <View style={styles.footer}>
-                  <View style={styles.seats}>
-                    <Users color={COLORS.textSecondary} size={15} />
-                    <Text style={styles.seatsText}>
-                      {item.bookings?.length || 0} / {item.seats} مقاعد
-                    </Text>
-                  </View>
+                  {isTaken ? (
+                    <Text style={styles.takenInfo}>أخذه: {item.taken_by_name}</Text>
+                  ) : <View />}
                   {isMine ? (
                     <View style={[styles.actionBtn, { backgroundColor: COLORS.surface, borderColor: COLORS.border, borderWidth: 1 }]}>
                       <Text style={[styles.actionText, { color: COLORS.textSecondary }]}>مشواري</Text>
                     </View>
-                  ) : isBooked ? (
+                  ) : tookIt ? (
                     <View style={[styles.actionBtn, { backgroundColor: COLORS.success }]}>
-                      <Text style={[styles.actionText, { color: COLORS.bg }]}>محجوز ✓</Text>
+                      <Text style={[styles.actionText, { color: COLORS.bg }]}>أنت أخذته ✓</Text>
                     </View>
-                  ) : full ? (
+                  ) : isTaken ? (
                     <View style={[styles.actionBtn, { backgroundColor: COLORS.surface }]}>
-                      <Text style={[styles.actionText, { color: COLORS.textSecondary }]}>ممتلئ</Text>
+                      <Text style={[styles.actionText, { color: COLORS.textSecondary }]}>تم أخذه</Text>
                     </View>
                   ) : (
                     <TouchableOpacity
-                      testID={`book-btn-${item.id}`}
-                      style={[styles.actionBtn, { backgroundColor: COLORS.brand }]}
+                      testID={`take-btn-${item.id}`}
+                      style={[styles.actionBtn, styles.takeBtn]}
                       onPress={() => book(item.id)}
                     >
-                      <Text style={[styles.actionText, { color: COLORS.bg }]}>احجز الآن</Text>
+                      <Text style={[styles.actionText, { color: COLORS.bg, fontSize: 16 }]}>هات</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -220,8 +218,10 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginTop: SPACING.sm, paddingTop: SPACING.sm, borderTopWidth: 1, borderTopColor: COLORS.border },
   seats: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4 },
   seatsText: { fontFamily: FONT.medium, color: COLORS.textSecondary, fontSize: 13, marginHorizontal: 4 },
-  actionBtn: { paddingHorizontal: SPACING.md, paddingVertical: 8, borderRadius: RADIUS.sm },
+  actionBtn: { paddingHorizontal: SPACING.md, paddingVertical: 8, borderRadius: RADIUS.sm, minWidth: 100, alignItems: 'center' },
   actionText: { fontFamily: FONT.bold, fontSize: 13 },
+  takeBtn: { backgroundColor: COLORS.brand, paddingHorizontal: SPACING.xl, paddingVertical: 10 },
+  takenInfo: { fontFamily: FONT.medium, color: COLORS.success, fontSize: 12 },
   fab: {
     position: 'absolute', bottom: 24, left: 20,
     width: 60, height: 60, borderRadius: 30, backgroundColor: COLORS.brand,
