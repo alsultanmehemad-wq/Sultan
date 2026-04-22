@@ -24,7 +24,7 @@ client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ["DB_NAME"]]
 
 # JWT config
-JWT_SECRET = os.environ.get("JWT_SECRET", "change-me-in-prod-super-secret-key-123456")
+JWT_SECRET = os.environ["JWT_SECRET"]
 JWT_ALGO = "HS256"
 JWT_EXP_DAYS = 30
 
@@ -441,17 +441,36 @@ async def list_conversations(current=Depends(get_current_user)):
     convs = await db.conversations.find(
         {"participants": current["id"]}, {"_id": 0}
     ).sort("last_message_at", -1).limit(100).to_list(100)
-    result = []
-    for c in convs:
-        other_id = next((p for p in c.get("participants", []) if p != current["id"]), None)
-        other = await db.users.find_one({"id": other_id}, {"_id": 0}) if other_id else None
-        # unread count: messages in this conv that are not mine and not read by me
-        unread = await db.private_messages.count_documents({
-            "conversation_id": c["id"],
+    if not convs:
+        return []
+    # Batch fetch other users
+    other_ids = [
+        next((p for p in c.get("participants", []) if p != current["id"]), None)
+        for c in convs
+    ]
+    other_ids_clean = [oid for oid in other_ids if oid]
+    users_list = await db.users.find(
+        {"id": {"$in": other_ids_clean}}, {"_id": 0}
+    ).to_list(len(other_ids_clean) or 1)
+    users_map = {u["id"]: u for u in users_list}
+    # Batch unread counts
+    conv_ids = [c["id"] for c in convs]
+    unread_pipeline = [
+        {"$match": {
+            "conversation_id": {"$in": conv_ids},
             "sender_id": {"$ne": current["id"]},
             "read_by": {"$ne": current["id"]},
-        })
-        result.append(clean_conv(dict(c), current["id"], other, unread))
+        }},
+        {"$group": {"_id": "$conversation_id", "count": {"$sum": 1}}},
+    ]
+    unread_map = {
+        r["_id"]: r["count"]
+        async for r in db.private_messages.aggregate(unread_pipeline)
+    }
+    result = []
+    for c, other_id in zip(convs, other_ids):
+        other = users_map.get(other_id) if other_id else None
+        result.append(clean_conv(dict(c), current["id"], other, unread_map.get(c["id"], 0)))
     return result
 
 
