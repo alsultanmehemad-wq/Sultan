@@ -4,49 +4,38 @@
 Arabic RTL mobile app (Expo React Native) for a drivers community to share rides and chat.
 
 ## Tech Stack
-- Backend: FastAPI + MongoDB (motor async), JWT Bearer auth
-- Frontend: Expo Router, Cairo font, lucide-react-native icons, expo-secure-store
-- Language: Arabic primary, RTL layout (I18nManager.forceRTL on native)
+- Backend: FastAPI + MongoDB (motor async), JWT Bearer auth, httpx for Expo Push
+- Frontend: Expo Router, Cairo font, lucide-react-native, expo-secure-store, expo-notifications, expo-image-picker, expo-av
+- Language: Arabic primary, RTL layout
 
-## Features Built (v1)
-1. **Auth**
-   - Phone number login
-   - OTP verification (MOCKED: always accepts "123456"; Twilio integration deferred)
-   - JWT token stored in SecureStore (native) / localStorage (web)
-   - Profile setup (name, car model, car plate)
-2. **Rides**
-   - Create ride: from address, to address, depart time, seats (1-8), price, notes
-   - List all available rides (home tab)
-   - Book a ride (1 seat per user, cannot book own ride, capacity enforced)
-   - My rides (created / booked segments)
-   - Delete own ride
-3. **Global Chat**
-   - Single room for all drivers
-   - Send text messages, polled every 3s
-4. **Profile**
-   - View user info
-   - Edit profile
-   - Logout
-
-## Design
-- Dark theme: Deep Obsidian (#0A0A0A) + Volt Yellow (#E1FF00)
-- Archetype: Performance Pro (night driving friendly)
-- Typography: Cairo (Arabic)
+## Features (v3)
+1. **Auth** — phone+OTP (MOCKED dummy 123456), JWT, profile setup (name/car)
+2. **Rides** — create/list/book/delete, capacity+own-ride checks, my rides segmented
+3. **WhatsApp-style Private Chat**
+   - 1-to-1 conversations with contact list
+   - Last message preview + time + unread badge
+   - Read receipts (✓ sent / ✓✓ read)
+   - Image messages (base64 via expo-image-picker)
+   - Voice messages (expo-av) with playback
+   - Typing indicator ("يكتب الآن...")
+4. **Push Notifications (Expo Push API — free, no keys needed)**
+   - New private message → notify recipient with sender name + preview
+   - New ride booking → notify driver with rider name + route
+   - Ride cancelled → notify all bookers
+   - Registration on login (native only; web skipped)
+   - In-app banner while foregrounded via setNotificationHandler
 
 ## API Endpoints (/api prefix)
-- POST /auth/send-otp
-- POST /auth/verify-otp
-- GET /auth/me
-- PUT /auth/profile
-- GET/POST /rides
-- GET /rides/my, /rides/booked
-- POST /rides/{id}/book
-- DELETE /rides/{id}
-- GET/POST /chat/messages
+- POST /auth/send-otp, POST /auth/verify-otp, GET /auth/me, PUT /auth/profile
+- POST /notifications/register { token }
+- GET/POST /rides, GET /rides/my, GET /rides/booked, POST /rides/{id}/book, DELETE /rides/{id}
+- GET /chat/drivers, GET/POST /chat/conversations, GET/POST /chat/conversations/{id}/messages
+- POST /chat/conversations/{id}/read, POST+GET /chat/conversations/{id}/typing
 
-## Deferred / Future
-- Real OTP via Twilio SMS (requires user's Twilio credentials)
-- Maps / GPS location
-- Payment integration
-- Push notifications
-- Ride 1-to-1 chat with driver
+## MOCKED / Deferred
+- OTP via SMS: MOCKED with fixed code 123456 (Twilio deferred per user)
+- Push only works on native devices (Expo Go iOS or dev builds); web gracefully no-ops
+
+## Deployment
+- Currently live on preview URL.
+- For production: user clicks **Deploy** in Emergent UI.

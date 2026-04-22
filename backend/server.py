@@ -8,6 +8,7 @@ import os
 import logging
 import uuid
 import jwt
+import httpx
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 
@@ -172,9 +173,45 @@ def clean_msg(m: dict) -> dict:
 
 def clean_user(u: dict) -> dict:
     u.pop("_id", None)
+    u.pop("push_token", None)
     if isinstance(u.get("created_at"), datetime):
         u["created_at"] = u["created_at"].isoformat()
     return u
+
+
+# ---------- Push notifications (Expo) ----------
+EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
+
+
+async def send_push(token: Optional[str], title: str, body: str, data: Optional[dict] = None):
+    """Fire-and-forget Expo push. Swallows errors."""
+    if not token or not token.startswith(("ExponentPushToken[", "ExpoPushToken[")):
+        return
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as c:
+            await c.post(
+                EXPO_PUSH_URL,
+                headers={"Content-Type": "application/json", "Accept": "application/json"},
+                json={
+                    "to": token,
+                    "title": title,
+                    "body": body,
+                    "sound": "default",
+                    "data": data or {},
+                },
+            )
+    except Exception as e:
+        logging.warning(f"push failed: {e}")
+
+
+async def push_to_user(user_id: str, title: str, body: str, data: Optional[dict] = None):
+    u = await db.users.find_one({"id": user_id}, {"push_token": 1})
+    if u and u.get("push_token"):
+        await send_push(u["push_token"], title, body, data)
+
+
+class PushRegisterReq(BaseModel):
+    token: str
 
 
 # ---------- Auth ----------
@@ -245,6 +282,15 @@ async def update_profile(req: ProfileUpdateReq, current=Depends(get_current_user
     return clean_user(dict(updated))
 
 
+@api_router.post("/notifications/register")
+async def register_push_token(req: PushRegisterReq, current=Depends(get_current_user)):
+    await db.users.update_one(
+        {"id": current["id"]},
+        {"$set": {"push_token": req.token.strip()}},
+    )
+    return {"ok": True}
+
+
 # ---------- Rides ----------
 @api_router.get("/rides")
 async def list_rides(current=Depends(get_current_user)):
@@ -303,6 +349,14 @@ async def book_ride(ride_id: str, current=Depends(get_current_user)):
         {"id": ride_id}, {"$push": {"bookings": current["id"]}}
     )
     updated = await db.rides.find_one({"id": ride_id}, {"_id": 0})
+    # Notify the driver
+    rider_name = current.get("name") or "سائق"
+    await push_to_user(
+        ride["driver_id"],
+        "حجز جديد لمشوارك",
+        f"{rider_name} حجز مقعداً في مشوارك من {ride['from_address']} إلى {ride['to_address']}",
+        {"type": "ride_booked", "ride_id": ride_id},
+    )
     return clean_ride(dict(updated))
 
 
@@ -313,6 +367,14 @@ async def delete_ride(ride_id: str, current=Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="المشوار غير موجود")
     if ride["driver_id"] != current["id"]:
         raise HTTPException(status_code=403, detail="غير مصرح")
+    # Notify all bookers
+    for booker_id in ride.get("bookings", []):
+        await push_to_user(
+            booker_id,
+            "تم إلغاء المشوار",
+            f"السائق ألغى المشوار من {ride['from_address']} إلى {ride['to_address']}",
+            {"type": "ride_cancelled", "ride_id": ride_id},
+        )
     await db.rides.delete_one({"id": ride_id})
     return {"ok": True}
 
@@ -457,6 +519,14 @@ async def send_private_message(conv_id: str, req: PrivateMessageSendReq, current
             "last_sender_id": current["id"],
         }},
     )
+
+    # Push notify the other participant
+    other_id = next((p for p in conv["participants"] if p != current["id"]), None)
+    if other_id:
+        title = current.get("name") or "سائق"
+        body = doc["content"] if doc["type"] == "text" else doc["content"]
+        await push_to_user(other_id, title, body, {"type": "chat", "conversation_id": conv_id})
+
     return clean_pm(dict(doc))
 
 

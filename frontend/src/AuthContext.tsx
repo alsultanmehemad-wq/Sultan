@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { authStore } from './authStore';
 import { api } from './api';
+import { registerForPush } from './push';
 
 export type User = {
   id: string;
@@ -32,6 +33,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!token) { setUser(null); return; }
       const me = await api.me();
       setUser(me);
+      registerForPush().catch(() => {});
     } catch (e) {
       await authStore.clear();
       setUser(null);
@@ -48,6 +50,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const setAuth = useCallback(async (token: string, u: User) => {
     await authStore.saveToken(token);
     setUser(u);
+    registerForPush().catch(() => {});
   }, []);
 
   const logout = useCallback(async () => {

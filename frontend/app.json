@@ -40,7 +40,13 @@
           "backgroundColor": "#000"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#E1FF00"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

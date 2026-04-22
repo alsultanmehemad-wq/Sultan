@@ -47,4 +47,6 @@ export const api = {
   markRead: (convId: string) => request(`/chat/conversations/${convId}/read`, { method: 'POST' }),
   setTyping: (convId: string) => request(`/chat/conversations/${convId}/typing`, { method: 'POST' }),
   getTyping: (convId: string) => request(`/chat/conversations/${convId}/typing`),
+
+  registerPushToken: (token: string) => request('/notifications/register', { method: 'POST', body: JSON.stringify({ token }) }),
 };
