@@ -96,6 +96,40 @@ class ChatSendReq(BaseModel):
     text: str
 
 
+# ---------- Private chat models ----------
+class Conversation(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    participants: List[str]  # 2 user ids
+    last_message: str = ""
+    last_message_type: str = "text"  # text|image|voice
+    last_message_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    last_sender_id: str = ""
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class PrivateMessage(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    conversation_id: str
+    sender_id: str
+    type: str = "text"  # text|image|voice
+    content: str = ""  # text content, or short label
+    media_base64: Optional[str] = None  # for image/voice
+    duration_ms: Optional[int] = None  # for voice
+    read_by: List[str] = Field(default_factory=list)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class StartConversationReq(BaseModel):
+    other_user_id: str
+
+
+class PrivateMessageSendReq(BaseModel):
+    type: str = "text"
+    content: str = ""
+    media_base64: Optional[str] = None
+    duration_ms: Optional[int] = None
+
+
 # ---------- Helpers ----------
 def create_token(user_id: str) -> str:
     payload = {
@@ -306,6 +340,166 @@ async def send_message(req: ChatSendReq, current=Depends(get_current_user)):
     return clean_msg(dict(doc))
 
 
+# ---------- Private 1-to-1 chat ----------
+def clean_conv(c: dict, me_id: str, other_user: Optional[dict] = None, unread: int = 0) -> dict:
+    c.pop("_id", None)
+    if isinstance(c.get("last_message_at"), datetime):
+        c["last_message_at"] = c["last_message_at"].isoformat()
+    if isinstance(c.get("created_at"), datetime):
+        c["created_at"] = c["created_at"].isoformat()
+    c["unread"] = unread
+    if other_user is not None:
+        c["other"] = {
+            "id": other_user.get("id"),
+            "name": other_user.get("name") or "سائق",
+            "phone": other_user.get("phone"),
+            "car_model": other_user.get("car_model"),
+        }
+    return c
+
+
+def clean_pm(m: dict) -> dict:
+    m.pop("_id", None)
+    if isinstance(m.get("created_at"), datetime):
+        m["created_at"] = m["created_at"].isoformat()
+    return m
+
+
+@api_router.get("/chat/drivers")
+async def list_drivers(current=Depends(get_current_user)):
+    users = await db.users.find(
+        {"id": {"$ne": current["id"]}, "profile_completed": True},
+        {"_id": 0, "id": 1, "name": 1, "phone": 1, "car_model": 1},
+    ).to_list(500)
+    return users
+
+
+@api_router.get("/chat/conversations")
+async def list_conversations(current=Depends(get_current_user)):
+    convs = await db.conversations.find(
+        {"participants": current["id"]}, {"_id": 0}
+    ).sort("last_message_at", -1).to_list(200)
+    result = []
+    for c in convs:
+        other_id = next((p for p in c.get("participants", []) if p != current["id"]), None)
+        other = await db.users.find_one({"id": other_id}, {"_id": 0}) if other_id else None
+        # unread count: messages in this conv that are not mine and not read by me
+        unread = await db.private_messages.count_documents({
+            "conversation_id": c["id"],
+            "sender_id": {"$ne": current["id"]},
+            "read_by": {"$ne": current["id"]},
+        })
+        result.append(clean_conv(dict(c), current["id"], other, unread))
+    return result
+
+
+@api_router.post("/chat/conversations")
+async def open_conversation(req: StartConversationReq, current=Depends(get_current_user)):
+    other_id = req.other_user_id
+    if other_id == current["id"]:
+        raise HTTPException(status_code=400, detail="لا يمكنك محادثة نفسك")
+    other = await db.users.find_one({"id": other_id}, {"_id": 0})
+    if not other:
+        raise HTTPException(status_code=404, detail="السائق غير موجود")
+    existing = await db.conversations.find_one(
+        {"participants": {"$all": [current["id"], other_id], "$size": 2}}, {"_id": 0}
+    )
+    if existing:
+        return clean_conv(dict(existing), current["id"], other, 0)
+    conv = Conversation(participants=[current["id"], other_id])
+    doc = conv.model_dump()
+    await db.conversations.insert_one(dict(doc))
+    return clean_conv(dict(doc), current["id"], other, 0)
+
+
+@api_router.get("/chat/conversations/{conv_id}/messages")
+async def list_private_messages(conv_id: str, current=Depends(get_current_user)):
+    conv = await db.conversations.find_one({"id": conv_id}, {"_id": 0})
+    if not conv or current["id"] not in conv.get("participants", []):
+        raise HTTPException(status_code=404, detail="المحادثة غير موجودة")
+    msgs = await db.private_messages.find(
+        {"conversation_id": conv_id}, {"_id": 0}
+    ).sort("created_at", 1).to_list(1000)
+    return [clean_pm(dict(m)) for m in msgs]
+
+
+@api_router.post("/chat/conversations/{conv_id}/messages")
+async def send_private_message(conv_id: str, req: PrivateMessageSendReq, current=Depends(get_current_user)):
+    conv = await db.conversations.find_one({"id": conv_id}, {"_id": 0})
+    if not conv or current["id"] not in conv.get("participants", []):
+        raise HTTPException(status_code=404, detail="المحادثة غير موجودة")
+    if req.type not in ("text", "image", "voice"):
+        raise HTTPException(status_code=400, detail="نوع الرسالة غير صحيح")
+    if req.type == "text" and not req.content.strip():
+        raise HTTPException(status_code=400, detail="الرسالة فارغة")
+    if req.type in ("image", "voice") and not req.media_base64:
+        raise HTTPException(status_code=400, detail="الوسائط فارغة")
+
+    msg = PrivateMessage(
+        conversation_id=conv_id,
+        sender_id=current["id"],
+        type=req.type,
+        content=req.content.strip() if req.type == "text" else ("صورة" if req.type == "image" else "رسالة صوتية"),
+        media_base64=req.media_base64,
+        duration_ms=req.duration_ms,
+        read_by=[current["id"]],
+    )
+    doc = msg.model_dump()
+    await db.private_messages.insert_one(dict(doc))
+
+    # Update conversation preview
+    await db.conversations.update_one(
+        {"id": conv_id},
+        {"$set": {
+            "last_message": doc["content"],
+            "last_message_type": doc["type"],
+            "last_message_at": doc["created_at"],
+            "last_sender_id": current["id"],
+        }},
+    )
+    return clean_pm(dict(doc))
+
+
+@api_router.post("/chat/conversations/{conv_id}/read")
+async def mark_conversation_read(conv_id: str, current=Depends(get_current_user)):
+    conv = await db.conversations.find_one({"id": conv_id}, {"_id": 0})
+    if not conv or current["id"] not in conv.get("participants", []):
+        raise HTTPException(status_code=404, detail="المحادثة غير موجودة")
+    await db.private_messages.update_many(
+        {"conversation_id": conv_id, "sender_id": {"$ne": current["id"]}, "read_by": {"$ne": current["id"]}},
+        {"$addToSet": {"read_by": current["id"]}},
+    )
+    return {"ok": True}
+
+
+@api_router.post("/chat/conversations/{conv_id}/typing")
+async def set_typing(conv_id: str, current=Depends(get_current_user)):
+    conv = await db.conversations.find_one({"id": conv_id}, {"_id": 0})
+    if not conv or current["id"] not in conv.get("participants", []):
+        raise HTTPException(status_code=404, detail="المحادثة غير موجودة")
+    await db.typing.update_one(
+        {"conversation_id": conv_id, "user_id": current["id"]},
+        {"$set": {
+            "conversation_id": conv_id,
+            "user_id": current["id"],
+            "ts": datetime.now(timezone.utc),
+        }},
+        upsert=True,
+    )
+    return {"ok": True}
+
+
+@api_router.get("/chat/conversations/{conv_id}/typing")
+async def get_typing(conv_id: str, current=Depends(get_current_user)):
+    conv = await db.conversations.find_one({"id": conv_id}, {"_id": 0})
+    if not conv or current["id"] not in conv.get("participants", []):
+        raise HTTPException(status_code=404, detail="المحادثة غير موجودة")
+    threshold = datetime.now(timezone.utc) - timedelta(seconds=5)
+    other_id = next((p for p in conv["participants"] if p != current["id"]), None)
+    rec = await db.typing.find_one({"conversation_id": conv_id, "user_id": other_id, "ts": {"$gte": threshold}})
+    return {"typing": bool(rec)}
+
+
 @api_router.get("/")
 async def root():
     return {"message": "Drivers community API", "ok": True}
@@ -335,6 +529,11 @@ async def startup_indexes():
     await db.rides.create_index("id", unique=True)
     await db.rides.create_index("driver_id")
     await db.chat_messages.create_index("created_at")
+    await db.conversations.create_index("id", unique=True)
+    await db.conversations.create_index("participants")
+    await db.private_messages.create_index("conversation_id")
+    await db.private_messages.create_index([("conversation_id", 1), ("created_at", 1)])
+    await db.typing.create_index([("conversation_id", 1), ("user_id", 1)], unique=True)
 
 
 @app.on_event("shutdown")

@@ -1,135 +1,152 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity,
-  KeyboardAvoidingView, Platform, ActivityIndicator, Alert,
+  View, Text, StyleSheet, FlatList, TouchableOpacity,
+  RefreshControl, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Send } from 'lucide-react-native';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { MessageSquarePlus, CheckCheck, Image as ImageIcon, Mic, MessageCircleMore } from 'lucide-react-native';
 import { COLORS, FONT, SPACING, RADIUS } from '../../src/theme';
 import { api } from '../../src/api';
 import { useAuth } from '../../src/AuthContext';
 
-export default function ChatScreen() {
+function formatTime(iso: string) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const now = new Date();
+  const same = d.toDateString() === now.toDateString();
+  if (same) return d.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+  const diff = (now.getTime() - d.getTime()) / 86400000;
+  if (diff < 2) return 'أمس';
+  if (diff < 7) return d.toLocaleDateString('ar-SA', { weekday: 'short' });
+  return d.toLocaleDateString('ar-SA', { day: '2-digit', month: '2-digit' });
+}
+
+export default function ChatList() {
+  const router = useRouter();
   const { user } = useAuth();
-  const [msgs, setMsgs] = useState<any[]>([]);
-  const [text, setText] = useState('');
-  const [sending, setSending] = useState(false);
+  const [convs, setConvs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const listRef = useRef<FlatList>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const load = async () => {
-    try {
-      const data = await api.listMessages();
-      setMsgs(data);
-    } catch (e: any) {
-      // silent
-    }
-  };
-
-  useEffect(() => {
-    (async () => { await load(); setLoading(false); })();
-    const id = setInterval(load, 3000);
-    return () => clearInterval(id);
+  const load = useCallback(async () => {
+    try { setConvs(await api.listConversations()); } catch {}
   }, []);
 
-  const send = async () => {
-    const t = text.trim();
-    if (!t) return;
-    setSending(true);
-    try {
-      setText('');
-      const m = await api.sendMessage(t);
-      setMsgs(prev => [...prev, m]);
-      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
-    } catch (e: any) { Alert.alert('خطأ', e.message); }
-    finally { setSending(false); }
+  useFocusEffect(useCallback(() => {
+    (async () => { await load(); setLoading(false); })();
+    const id = setInterval(load, 4000);
+    return () => clearInterval(id);
+  }, [load]));
+
+  const openConv = (conv: any) => {
+    router.push({
+      pathname: '/chat/[id]',
+      params: { id: conv.id, name: conv.other?.name || 'سائق', phone: conv.other?.phone || '' },
+    });
   };
 
   return (
-    <SafeAreaView style={styles.c} edges={['top']} testID="chat-screen">
+    <SafeAreaView style={styles.c} edges={['top']} testID="chat-list-screen">
       <View style={styles.header}>
-        <Text style={styles.title}>محادثة السائقين</Text>
-        <Text style={styles.sub}>دردشة عامة مع جميع السائقين</Text>
+        <Text style={styles.title}>المحادثات</Text>
+        <Text style={styles.sub}>تواصل مع السائقين بشكل خاص</Text>
       </View>
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={80}
-        style={{ flex: 1 }}
-      >
-        {loading ? (
-          <View style={styles.loader}><ActivityIndicator color={COLORS.brand} /></View>
-        ) : (
-          <FlatList
-            ref={listRef}
-            data={msgs}
-            keyExtractor={(i) => i.id}
-            contentContainerStyle={{ padding: SPACING.md, paddingBottom: SPACING.md }}
-            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-            ListEmptyComponent={
-              <View style={styles.empty}>
-                <Text style={styles.emptyText}>لا توجد رسائل بعد</Text>
-                <Text style={styles.emptySub}>كن أول من يبدأ المحادثة</Text>
-              </View>
-            }
-            renderItem={({ item }) => {
-              const mine = item.user_id === user?.id;
-              return (
-                <View style={[styles.bubbleWrap, mine ? styles.mineWrap : styles.otherWrap]}>
-                  {!mine && <Text style={styles.sender}>{item.user_name}</Text>}
-                  <View style={[styles.bubble, mine ? styles.mine : styles.other]}>
-                    <Text style={[styles.msgText, mine && { color: COLORS.textInverse }]}>{item.text}</Text>
+      {loading ? (
+        <View style={styles.loader}><ActivityIndicator color={COLORS.brand} size="large" /></View>
+      ) : (
+        <FlatList
+          data={convs}
+          keyExtractor={(i) => i.id}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={COLORS.brand} />}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <MessageCircleMore color={COLORS.textDisabled} size={64} />
+              <Text style={styles.emptyTitle}>لا توجد محادثات بعد</Text>
+              <Text style={styles.emptyText}>اضغط الزر الأصفر لبدء محادثة</Text>
+            </View>
+          }
+          renderItem={({ item }) => {
+            const lastIsMine = item.last_sender_id === user?.id;
+            return (
+              <TouchableOpacity
+                testID={`conv-${item.id}`}
+                style={styles.row}
+                onPress={() => openConv(item)}
+                activeOpacity={0.7}
+              >
+                <View style={styles.avatar}>
+                  <Text style={styles.avatarText}>{(item.other?.name || 'س')[0]}</Text>
+                </View>
+                <View style={styles.body}>
+                  <View style={styles.lineTop}>
+                    <Text style={styles.name} numberOfLines={1}>{item.other?.name || 'سائق'}</Text>
+                    <Text style={styles.time}>{formatTime(item.last_message_at)}</Text>
+                  </View>
+                  <View style={styles.lineBot}>
+                    <View style={{ flex: 1, flexDirection: 'row-reverse', alignItems: 'center' }}>
+                      {lastIsMine && <CheckCheck color={COLORS.textSecondary} size={14} style={{ marginHorizontal: 4 }} />}
+                      {item.last_message_type === 'image' && <ImageIcon color={COLORS.textSecondary} size={14} />}
+                      {item.last_message_type === 'voice' && <Mic color={COLORS.textSecondary} size={14} />}
+                      <Text
+                        style={[styles.preview, item.unread > 0 && !lastIsMine && { color: COLORS.text, fontFamily: FONT.bold }]}
+                        numberOfLines={1}
+                      >
+                        {item.last_message || 'ابدأ المحادثة'}
+                      </Text>
+                    </View>
+                    {item.unread > 0 && (
+                      <View style={styles.badge}>
+                        <Text style={styles.badgeText}>{item.unread}</Text>
+                      </View>
+                    )}
                   </View>
                 </View>
-              );
-            }}
-          />
-        )}
+              </TouchableOpacity>
+            );
+          }}
+          ItemSeparatorComponent={() => <View style={styles.sep} />}
+        />
+      )}
 
-        <View style={styles.inputBar}>
-          <TouchableOpacity
-            testID="send-message-button"
-            style={[styles.sendBtn, (!text.trim() || sending) && { opacity: 0.5 }]}
-            onPress={send}
-            disabled={!text.trim() || sending}
-          >
-            <Send color={COLORS.textInverse} size={20} />
-          </TouchableOpacity>
-          <TextInput
-            testID="chat-input"
-            value={text}
-            onChangeText={setText}
-            placeholder="اكتب رسالتك..."
-            placeholderTextColor={COLORS.textDisabled}
-            style={styles.input}
-            textAlign="right"
-            multiline
-            onSubmitEditing={send}
-          />
-        </View>
-      </KeyboardAvoidingView>
+      <TouchableOpacity
+        testID="new-chat-fab"
+        style={styles.fab}
+        onPress={() => router.push('/chat/drivers')}
+        activeOpacity={0.85}
+      >
+        <MessageSquarePlus color={COLORS.textInverse} size={26} />
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   c: { flex: 1, backgroundColor: COLORS.bg },
-  header: { padding: SPACING.lg, paddingBottom: SPACING.sm, borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  title: { fontFamily: FONT.bold, color: COLORS.text, fontSize: 22, textAlign: 'right' },
+  header: { padding: SPACING.lg, paddingBottom: SPACING.md, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  title: { fontFamily: FONT.bold, color: COLORS.text, fontSize: 26, textAlign: 'right' },
   sub: { fontFamily: FONT.regular, color: COLORS.textSecondary, fontSize: 13, marginTop: 2, textAlign: 'right' },
   loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  empty: { alignItems: 'center', marginTop: 80 },
-  emptyText: { fontFamily: FONT.bold, color: COLORS.textSecondary, fontSize: 16 },
-  emptySub: { fontFamily: FONT.regular, color: COLORS.textDisabled, fontSize: 13, marginTop: 4 },
-  bubbleWrap: { marginVertical: 4, maxWidth: '82%' },
-  mineWrap: { alignSelf: 'flex-start' },
-  otherWrap: { alignSelf: 'flex-end' },
-  sender: { fontFamily: FONT.medium, color: COLORS.textSecondary, fontSize: 11, marginBottom: 2, textAlign: 'right', paddingHorizontal: 4 },
-  bubble: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: RADIUS.lg },
-  mine: { backgroundColor: COLORS.brand, borderBottomLeftRadius: 4 },
-  other: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, borderBottomRightRadius: 4 },
-  msgText: { fontFamily: FONT.regular, color: COLORS.text, fontSize: 15, textAlign: 'right' },
-  inputBar: { flexDirection: 'row-reverse', padding: SPACING.sm, borderTopWidth: 1, borderTopColor: COLORS.border, backgroundColor: COLORS.bg, alignItems: 'flex-end' },
-  input: { flex: 1, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.lg, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, color: COLORS.text, fontFamily: FONT.regular, fontSize: 15, maxHeight: 100, marginHorizontal: SPACING.sm },
-  sendBtn: { backgroundColor: COLORS.brand, width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
+  empty: { alignItems: 'center', padding: SPACING.xxl, marginTop: 40 },
+  emptyTitle: { fontFamily: FONT.bold, color: COLORS.text, fontSize: 17, marginTop: SPACING.md },
+  emptyText: { fontFamily: FONT.regular, color: COLORS.textSecondary, fontSize: 14, marginTop: 4 },
+  row: { flexDirection: 'row-reverse', alignItems: 'center', padding: SPACING.md, paddingHorizontal: SPACING.lg },
+  avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: COLORS.brand, justifyContent: 'center', alignItems: 'center' },
+  avatarText: { fontFamily: FONT.bold, color: COLORS.textInverse, fontSize: 20 },
+  body: { flex: 1, marginHorizontal: SPACING.md },
+  lineTop: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
+  lineBot: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
+  name: { fontFamily: FONT.bold, color: COLORS.text, fontSize: 16, flex: 1, textAlign: 'right' },
+  time: { fontFamily: FONT.regular, color: COLORS.textSecondary, fontSize: 11, marginHorizontal: SPACING.sm },
+  preview: { fontFamily: FONT.regular, color: COLORS.textSecondary, fontSize: 13, textAlign: 'right', flex: 1, marginHorizontal: 4 },
+  badge: { backgroundColor: COLORS.brand, minWidth: 22, height: 22, borderRadius: 11, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 6 },
+  badgeText: { fontFamily: FONT.bold, color: COLORS.textInverse, fontSize: 11 },
+  sep: { height: 1, backgroundColor: COLORS.border, marginStart: 84 },
+  fab: {
+    position: 'absolute', bottom: 24, left: 20,
+    width: 56, height: 56, borderRadius: 28, backgroundColor: COLORS.brand,
+    justifyContent: 'center', alignItems: 'center',
+    shadowColor: COLORS.brand, shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 8,
+  },
 });

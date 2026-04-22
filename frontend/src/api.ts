@@ -35,4 +35,16 @@ export const api = {
 
   listMessages: () => request('/chat/messages'),
   sendMessage: (text: string) => request('/chat/messages', { method: 'POST', body: JSON.stringify({ text }) }),
+
+  // Private chat (WhatsApp-like)
+  listDrivers: () => request('/chat/drivers'),
+  listConversations: () => request('/chat/conversations'),
+  openConversation: (other_user_id: string) =>
+    request('/chat/conversations', { method: 'POST', body: JSON.stringify({ other_user_id }) }),
+  listPrivateMessages: (convId: string) => request(`/chat/conversations/${convId}/messages`),
+  sendPrivateMessage: (convId: string, payload: { type: 'text' | 'image' | 'voice'; content?: string; media_base64?: string; duration_ms?: number }) =>
+    request(`/chat/conversations/${convId}/messages`, { method: 'POST', body: JSON.stringify(payload) }),
+  markRead: (convId: string) => request(`/chat/conversations/${convId}/read`, { method: 'POST' }),
+  setTyping: (convId: string) => request(`/chat/conversations/${convId}/typing`, { method: 'POST' }),
+  getTyping: (convId: string) => request(`/chat/conversations/${convId}/typing`),
 };
