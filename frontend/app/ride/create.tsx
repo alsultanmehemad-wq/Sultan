@@ -8,6 +8,7 @@ import { useRouter } from 'expo-router';
 import { ChevronRight, MapPin, Calendar, Users, Banknote, FileText, Minus, Plus } from 'lucide-react-native';
 import { COLORS, FONT, SPACING, RADIUS } from '../../src/theme';
 import { api } from '../../src/api';
+import { notify } from '../../src/dialog';
 
 export default function CreateRide() {
   const router = useRouter();
@@ -39,9 +40,7 @@ export default function CreateRide() {
         price: p,
         notes: notes.trim(),
       });
-      Alert.alert('تم', 'تم نشر المشوار بنجاح', [
-        { text: 'موافق', onPress: () => router.back() },
-      ]);
+      notify('تم', 'تم نشر المشوار بنجاح', () => router.back());
     } catch (e: any) {
       Alert.alert('خطأ', e.message);
     } finally { setLoading(false); }

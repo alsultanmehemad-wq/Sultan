@@ -1,10 +1,11 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert, ImageBackground } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ImageBackground } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { LogOut, Car, Hash, Phone, Edit3 } from 'lucide-react-native';
 import { COLORS, FONT, SPACING, RADIUS } from '../../src/theme';
 import { useAuth } from '../../src/AuthContext';
+import { confirmAction } from '../../src/dialog';
 
 const BG = 'https://static.prod-images.emergentagent.com/jobs/f14c81d0-3b44-417c-a8c7-abcd561ff269/images/91c130acc614ec5ffca963305bb9be1b8fe7ff4100c76cece40f38d9cc38e059.png';
 
@@ -13,13 +14,10 @@ export default function Profile() {
   const { user, logout } = useAuth();
 
   const doLogout = () => {
-    Alert.alert('تسجيل الخروج', 'هل تريد تسجيل الخروج؟', [
-      { text: 'إلغاء', style: 'cancel' },
-      { text: 'خروج', style: 'destructive', onPress: async () => {
-        await logout();
-        router.replace('/auth/phone');
-      }},
-    ]);
+    confirmAction('تسجيل الخروج', 'هل تريد تسجيل الخروج؟', async () => {
+      await logout();
+      router.replace('/auth/phone');
+    }, 'خروج', true);
   };
 
   return (

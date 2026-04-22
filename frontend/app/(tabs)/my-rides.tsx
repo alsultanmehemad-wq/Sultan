@@ -8,6 +8,7 @@ import { useFocusEffect } from 'expo-router';
 import { MapPin, Trash2, Users } from 'lucide-react-native';
 import { COLORS, FONT, SPACING, RADIUS } from '../../src/theme';
 import { api } from '../../src/api';
+import { confirmAction, notify } from '../../src/dialog';
 
 const EMPTY_IMG = 'https://static.prod-images.emergentagent.com/jobs/f14c81d0-3b44-417c-a8c7-abcd561ff269/images/94554dd8302b50db8bc5d6c0ee37d5332d2d1c6abfa2d0fa72e5ba629636f2fe.png';
 
@@ -34,12 +35,9 @@ export default function MyRides() {
   const onRefresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
 
   const del = (id: string) => {
-    Alert.alert('تأكيد', 'هل تريد حذف المشوار؟', [
-      { text: 'إلغاء', style: 'cancel' },
-      { text: 'حذف', style: 'destructive', onPress: async () => {
-        try { await api.deleteRide(id); await load(); } catch (e: any) { Alert.alert('خطأ', e.message); }
-      } },
-    ]);
+    confirmAction('تأكيد الحذف', 'هل تريد حذف المشوار؟', async () => {
+      try { await api.deleteRide(id); await load(); } catch (e: any) { notify('خطأ', e.message); }
+    }, 'حذف', true);
   };
 
   const data = tab === 'created' ? created : booked;
