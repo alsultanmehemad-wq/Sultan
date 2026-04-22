@@ -86,6 +86,7 @@ const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(10,10,10,0.75)' },
   container: { flex: 1, padding: SPACING.lg, paddingTop: SPACING.xl },
   brand: { fontFamily: FONT.bold, color: COLORS.brand, fontSize: 42, textAlign: 'right' },
+  brandSub: { fontFamily: FONT.bold, color: COLORS.text, fontSize: 20, textAlign: 'right', marginTop: -4 },
   sub: { fontFamily: FONT.regular, color: COLORS.textSecondary, fontSize: 16, marginTop: SPACING.xs, textAlign: 'right' },
   label: { fontFamily: FONT.medium, color: COLORS.textSecondary, fontSize: 14, marginBottom: SPACING.sm, textAlign: 'right' },
   input: {
