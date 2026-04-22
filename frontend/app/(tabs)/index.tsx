@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { Plus, MapPin, ArrowLeft, Users, Banknote, Clock } from 'lucide-react-native';
+import { Plus, MapPin, ArrowLeft, Users, Banknote, Clock, Car } from 'lucide-react-native';
 import { COLORS, FONT, SPACING, RADIUS } from '../../src/theme';
 import { api } from '../../src/api';
 import { useAuth } from '../../src/AuthContext';
@@ -83,9 +83,12 @@ export default function RidesHome() {
                       <Text style={styles.timeText}>{item.depart_at}</Text>
                     </View>
                   </View>
-                  <View style={styles.priceBadge}>
-                    <Text style={styles.priceText}>{item.price} ر.س</Text>
-                  </View>
+                  {item.car_type ? (
+                    <View style={styles.carBadge}>
+                      <Car color={COLORS.text} size={13} />
+                      <Text style={styles.carBadgeText}>{item.car_type}</Text>
+                    </View>
+                  ) : null}
                 </View>
 
                 <View style={styles.route}>
@@ -98,6 +101,22 @@ export default function RidesHome() {
                     <MapPin color={COLORS.danger} size={16} />
                     <Text style={styles.routeText}>{item.to_address}</Text>
                   </View>
+                </View>
+
+                <View style={styles.priceRow}>
+                  <View style={styles.priceItem}>
+                    <Text style={styles.priceLabel}>السعر</Text>
+                    <Text style={styles.priceValue}>{item.price} ر.س</Text>
+                  </View>
+                  {item.net_price ? (
+                    <>
+                      <View style={styles.priceDivider} />
+                      <View style={styles.priceItem}>
+                        <Text style={styles.priceLabel}>صافي</Text>
+                        <Text style={[styles.priceValue, { color: COLORS.success }]}>{item.net_price} ر.س</Text>
+                      </View>
+                    </>
+                  ) : null}
                 </View>
 
                 {item.notes ? <Text style={styles.notes}>{item.notes}</Text> : null}
@@ -177,6 +196,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.sm, paddingVertical: 4, borderRadius: RADIUS.sm,
   },
   priceText: { fontFamily: FONT.bold, color: COLORS.brand, fontSize: 13 },
+  carBadge: {
+    flexDirection: 'row-reverse', alignItems: 'center', gap: 4,
+    backgroundColor: COLORS.bg, borderWidth: 1, borderColor: COLORS.border,
+    paddingHorizontal: SPACING.sm, paddingVertical: 4, borderRadius: RADIUS.sm,
+  },
+  carBadgeText: { fontFamily: FONT.bold, color: COLORS.text, fontSize: 12, marginHorizontal: 4 },
+  priceRow: {
+    flexDirection: 'row-reverse', alignItems: 'center',
+    backgroundColor: 'rgba(225,255,0,0.08)', borderRadius: RADIUS.sm,
+    paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md,
+    marginBottom: SPACING.sm,
+  },
+  priceItem: { flex: 1, alignItems: 'center' },
+  priceLabel: { fontFamily: FONT.regular, color: COLORS.textSecondary, fontSize: 11 },
+  priceValue: { fontFamily: FONT.bold, color: COLORS.brand, fontSize: 16, marginTop: 2 },
+  priceDivider: { width: 1, height: 28, backgroundColor: COLORS.border, marginHorizontal: SPACING.sm },
   route: { marginTop: SPACING.md, marginBottom: SPACING.sm },
   routeRow: { flexDirection: 'row-reverse', alignItems: 'center' },
   routeText: { fontFamily: FONT.medium, color: COLORS.text, fontSize: 14, marginHorizontal: SPACING.sm, flex: 1, textAlign: 'right' },

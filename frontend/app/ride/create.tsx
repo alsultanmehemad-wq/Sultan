@@ -5,18 +5,22 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronRight, MapPin, Calendar, Users, Banknote, FileText, Minus, Plus } from 'lucide-react-native';
+import { ChevronRight, MapPin, Calendar, Users, Banknote, FileText, Minus, Plus, Car } from 'lucide-react-native';
 import { COLORS, FONT, SPACING, RADIUS } from '../../src/theme';
 import { api } from '../../src/api';
 import { notify } from '../../src/dialog';
+import { useAuth } from '../../src/AuthContext';
 
 export default function CreateRide() {
   const router = useRouter();
+  const { user } = useAuth();
+  const [carType, setCarType] = useState<string>(user?.car_model || '');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [when, setWhen] = useState('');
-  const [seats, setSeats] = useState(3);
+  const [seats, setSeats] = useState(4);
   const [price, setPrice] = useState('');
+  const [netPrice, setNetPrice] = useState('');
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -26,18 +30,29 @@ export default function CreateRide() {
       return;
     }
     const p = parseFloat(price);
+    const np = parseFloat(netPrice);
     if (isNaN(p) || p < 0) {
-      Alert.alert('تنبيه', 'أدخل سعراً صحيحاً');
+      Alert.alert('تنبيه', 'أدخل السعر الكلي صحيحاً');
+      return;
+    }
+    if (isNaN(np) || np < 0) {
+      Alert.alert('تنبيه', 'أدخل الصافي صحيحاً');
+      return;
+    }
+    if (np > p) {
+      Alert.alert('تنبيه', 'الصافي لا يمكن أن يكون أكبر من السعر الكلي');
       return;
     }
     setLoading(true);
     try {
       await api.createRide({
+        car_type: carType.trim(),
         from_address: from.trim(),
         to_address: to.trim(),
         depart_at: when.trim(),
         seats,
         price: p,
+        net_price: np,
         notes: notes.trim(),
       });
       notify('تم', 'تم نشر المشوار بنجاح', () => router.back());
@@ -58,8 +73,9 @@ export default function CreateRide() {
         </View>
 
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <Field icon={<MapPin color={COLORS.brand} size={20} />} label="نقطة الانطلاق" testID="from-input" value={from} onChangeText={setFrom} placeholder="مثال: الرياض - العليا" />
-          <Field icon={<MapPin color={COLORS.danger} size={20} />} label="نقطة الوصول" testID="to-input" value={to} onChangeText={setTo} placeholder="مثال: جدة - الحمراء" />
+          <Field icon={<Car color={COLORS.brand} size={20} />} label="نوع السيارة" testID="cartype-input" value={carType} onChangeText={setCarType} placeholder="مثال: ستاريا، هايس، كامري" />
+          <Field icon={<MapPin color={COLORS.brand} size={20} />} label="نقطة الانطلاق" testID="from-input" value={from} onChangeText={setFrom} placeholder="مثال: المطار" />
+          <Field icon={<MapPin color={COLORS.danger} size={20} />} label="نقطة الوصول" testID="to-input" value={to} onChangeText={setTo} placeholder="مثال: مكة" />
           <Field icon={<Calendar color={COLORS.brand} size={20} />} label="تاريخ ووقت الانطلاق" testID="when-input" value={when} onChangeText={setWhen} placeholder="مثال: غداً 5 عصراً" />
 
           <Text style={s.label}>عدد المقاعد المتاحة</Text>
@@ -67,7 +83,7 @@ export default function CreateRide() {
             <TouchableOpacity
               testID="seats-plus"
               style={styles.seatBtn}
-              onPress={() => setSeats(Math.min(8, seats + 1))}
+              onPress={() => setSeats(Math.min(14, seats + 1))}
             >
               <Plus color={COLORS.text} size={18} />
             </TouchableOpacity>
@@ -82,7 +98,8 @@ export default function CreateRide() {
             <Users color={COLORS.textSecondary} size={20} style={{ marginHorizontal: SPACING.sm }} />
           </View>
 
-          <Field icon={<Banknote color={COLORS.brand} size={20} />} label="السعر للمقعد (ر.س)" testID="price-input" value={price} onChangeText={setPrice} placeholder="مثال: 50" keyboardType="numeric" />
+          <Field icon={<Banknote color={COLORS.brand} size={20} />} label="السعر الكلي (ر.س)" testID="price-input" value={price} onChangeText={setPrice} placeholder="مثال: 400" keyboardType="numeric" />
+          <Field icon={<Banknote color={COLORS.success} size={20} />} label="الصافي للسائق (ر.س)" testID="netprice-input" value={netPrice} onChangeText={setNetPrice} placeholder="مثال: 300" keyboardType="numeric" />
           <Field icon={<FileText color={COLORS.brand} size={20} />} label="ملاحظات (اختياري)" testID="notes-input" value={notes} onChangeText={setNotes} placeholder="تفاصيل إضافية..." multiline />
 
           <TouchableOpacity

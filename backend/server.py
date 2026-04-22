@@ -66,22 +66,26 @@ class Ride(BaseModel):
     driver_id: str
     driver_name: str
     driver_phone: str
+    car_type: str = ""
     from_address: str
     to_address: str
     depart_at: str  # free text date/time
-    seats: int
+    seats: int = 4
     price: float
+    net_price: float = 0.0
     notes: Optional[str] = ""
     bookings: List[str] = Field(default_factory=list)  # user ids
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class RideCreateReq(BaseModel):
+    car_type: Optional[str] = ""
     from_address: str
     to_address: str
     depart_at: str
-    seats: int
+    seats: int = 4
     price: float
+    net_price: float = 0.0
     notes: Optional[str] = ""
 
 
@@ -306,11 +310,13 @@ async def create_ride(req: RideCreateReq, current=Depends(get_current_user)):
         driver_id=current["id"],
         driver_name=current.get("name") or "سائق",
         driver_phone=current["phone"],
+        car_type=(req.car_type or current.get("car_model") or "").strip(),
         from_address=req.from_address,
         to_address=req.to_address,
         depart_at=req.depart_at,
         seats=req.seats,
         price=req.price,
+        net_price=req.net_price or 0.0,
         notes=req.notes or "",
     )
     doc = ride.model_dump()
